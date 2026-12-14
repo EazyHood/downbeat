@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Downbeat · QNX 8 boot review</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="look.css">
+<script src="engine.js" defer></script>
+<script src="session.js" defer></script>
+<script src="bench.js" defer></script>
+</head>
+<body>
+<header class="mast"><div class="wrap mastinner">
+  <a class="brand" href="index.html"><img width="32" height="32" alt="" src="mark.svg"> Downbeat</a>
+  <span class="sub">QNX 8 boot review</span>
+  <nav aria-label="Workspace">
+    <button id="probe" title="Prepare a copy of an IFS startup script"><svg viewBox="0 0 20 20"><path d="m6 5-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></svg>Instrument</button>
+    <a href="lab.html">Codelab <span aria-hidden="true">↗</span></a>
+    <button id="import" class="raised"><svg viewBox="0 0 20 20"><path d="M2 17h16V9H9L7 6H2zM14 7V1m-3 3 3-3 3 3"/></svg>Open run</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="top">
+    <div><div class="kicker"><span id="kind">LOCAL WORKSPACE</span><span class="dot"></span><span id="profile"></span></div><h1 id="name">Startup timing</h1></div>
+    <div class="buttons">
+      <button id="reset" hidden>Load example</button>
+      <button id="export"><svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export report</button>
+    </div>
+  </div>
+  <section class="score" aria-label="Timing summary">
+    <div><span class="tiny">Wait total · P95</span><div id="totals"></div></div>
+    <div><span id="changeTitle" class="tiny">Change at P95</span><div id="change"></div></div>
+    <div><label for="budget" class="tiny">CI budget · ms</label><div class="budgetrow"><input id="budget" type="number" min="0" max="99999999" step="any" value="550"><span id="status" role="status"></span></div><small id="precision" hidden></small></div>
+  </section>
+  <div id="warnings" hidden role="alert"></div>
+  <section class="sheet">
+    <div class="ribbon">
+      <div>
+        <h2>Wait intervals</h2>
+        <span class="muted" id="representative"></span>
+      </div>
+      <div id="mode" role="group" aria-label="Visible captures">
+        <button data-view="compare" aria-pressed="true">Compare</button><button data-view="a" aria-pressed="false">Baseline</button><button data-view="b" aria-pressed="false">Candidate</button>
+      </div>
+    </div>
+    <div id="chart" aria-label="Timeline in milliseconds" role="group"></div>
+    <div class="below">
+      <div id="legend"></div><div class="hint">From the first probe · ms</div>
+    </div>
+  </section>
+  <div class="inspector">
+    <section class="source"><div class="ribbon"><h2>Buildfile</h2>
+      <div class="sourceControls"><select id="revision" aria-label="Buildfile to inspect"><option value="a">Baseline</option><option value="b">Candidate</option></select>
+      <button id="downloadSource" title="Download source" aria-label="Download selected buildfile"><svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg></button></div>
+    </div><div id="source" tabindex="0" role="region" aria-label="Selected wait in context"></div></section>
+    <section class="detail"><div class="ribbon"><h2>Run distribution</h2><span class="tiny" id="sampleSize"></span></div>
+      <div class="detailpad"><div class="fileTitle"><b id="resource"></b><span id="location"></span></div><div id="dist"></div>
+      <p id="explain"></p>
+      <button id="downloadLog" class="link">Download timestamp log ↓</button></div>
+    </section>
+  </div>
+  <details id="notes"><summary>How to read these timings</summary>
+    <div class="notesbody">
+      <p id="provenance"></p>
+      <p><b>Wait total</b> sums measured intervals between foreground probes in each run. It includes probe overhead and excludes work between waits. P95 uses the nearest rank. The chart uses an actual run at the median total for each revision. Per-resource statistics use every run.</p>
+      <p><b>Matching</b> uses the resource path and its occurrence number. If a path or timeout changes, Downbeat withholds the aggregate comparison. A near-limit duration deserves inspection and cannot establish a timeout on its own.</p>
+      <p><b>Budget</b> applies to the candidate when present. The example uses 550 ms. Choose your own engineering limit for real captures. Compare clean starts with the same target, clock, image options and recorder. Recheck on an image with probes removed.</p>
+    </div>
+  </details>
+  <footer><span>Downbeat 1.0 · EazyHood</span><span>Local processing · No uploads</span></footer>
+</main>
+<dialog id="openPanel">
+  <div class="dialogtop"><h2>Open a capture</h2><button aria-label="Close" data-close>×</button></div>
+  <p>Pair an original buildfile with its recorded <code>downbeat.log</code>. Logs can contain several complete runs.</p>
+  <div class="filegrid">
+    <label>Baseline buildfile<input id="baseSrc" type="file"></label>
+    <label>Baseline log<input id="baseLog" type="file"></label>
+  </div>
+  <label class="toggle"><input type="checkbox" id="compareInput" checked>Compare a second capture</label>
+  <div id="candidate" class="filegrid">
+    <label>Candidate buildfile<input id="newSrc" type="file"></label>
+    <label>Candidate log<input id="newLog" type="file"></label>
+  </div>
+  <p id="openError" class="error" role="alert"></p>
+  <div class="actions"><button data-close>Cancel</button><button id="apply" class="ink">Open capture</button></div>
+</dialog>
+<dialog id="prepare">
+  <div class="dialogtop"><h2>Instrument a copy</h2><button aria-label="Close" data-close>×</button></div>
+  <p>Paste one inline <code>[+script]</code> section or a standalone boot script. The example is editable. Keep the original to match recorded intervals.</p>
+  <label class="fileOne">Read a buildfile<input type="file" id="sourcePicker"></label>
+  <textarea id="input" aria-label="Original buildfile source" rows="10" spellcheck="false" autocapitalize="none"></textarea>
+  <div id="analysis"></div>
+  <pre id="preview" tabindex="0"></pre>
+  <p id="probeError" class="error" role="alert"></p>
+  <div class="actions"><button id="unprobed">Save original</button><button id="probed" class="ink">Save instrumented copy</button></div>
+</dialog>
+<noscript>This local workbench requires JavaScript. For a terminal report, run node bin/downbeat.js --help.</noscript>
+</body>
+</html>

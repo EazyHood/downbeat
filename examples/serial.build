@@ -1,0 +1,15 @@
+# QNX SDP 8.0. Append to a clean QEMU board image recipe.
+# Place the db-ready and timestamp images in the mkifs search path.
+db-ready
+timestamp
+[+script] downbeat.script = {
+    /proc/boot/db-ready panel 173 &
+    waitfor /dev/shmem/db-panel 1.5
+    /proc/boot/db-ready fonts 326 &
+    waitfor /dev/shmem/db-fonts 1.5
+    /proc/boot/db-ready colour 84 &
+    waitfor /dev/shmem/db-colour 1.5
+    /proc/boot/db-ready locale 142 &
+    waitfor /dev/shmem/db-locale 1.5
+    display_msg Downbeat example complete
+}

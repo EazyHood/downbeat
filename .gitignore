@@ -1,0 +1,11 @@
+/capture/
+/out/
+/build/
+/timed.build
+*.log
+!examples/serial.log
+!examples/overlap.log
+*.exe
+*.obj
+*.o
+.DS_Store

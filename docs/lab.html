@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Four waits, one deadline · A QNX 8 codelab</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="lab.css">
+<script src="engine.js" defer></script>
+<script src="session.js" defer></script>
+<script src="order.js" defer></script>
+<script src="lab.js" defer></script>
+</head>
+<body>
+<header class="mast"><div class="wrap mastinner">
+  <a class="brand" href="index.html"><img width="32" height="32" alt="" src="mark.svg"> Downbeat</a>
+  <span class="sub">QNX 8 boot review</span>
+  <nav aria-label="Codelab"><a href="https://github.com/EazyHood/downbeat">Source</a><a href="index.html">Open workbench <span aria-hidden="true">↗</span></a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div class="kicker">Codelab 01 <span class="dot"></span> 12 min <span class="dot"></span> QNX SDP 8.0</div>
+    <h1>Four waits, one deadline</h1>
+    <p>Our display service waits for a panel, fonts, colour and locale. Its four readiness checks have a combined budget of 550 ms. Can you meet it while keeping every check?</p>
+  </div>
+  <div class="spread">
+    <aside aria-label="Lessons">
+      <a href="#fail"><b>01</b> Reproduce the failure</a>
+      <a href="#probe"><b>02</b> Read a probe pair</a>
+      <a href="#order"><b>03</b> Change the schedule</a>
+      <a href="#verify"><b>04</b> Test the fix</a>
+      <a href="#board"><b>05</b> On your target</a>
+    </aside>
+    <article>
+      <section id="fail">
+        <div class="tiny">01 / 05</div>
+        <h2>Catch the slow start</h2>
+        <p>Use a current browser. The workbench includes 24 starts of each revision recorded on a Windows host. Four processes running the same C program create real files after controlled delays. You can finish the first four steps without an SDK or a board.</p>
+        <p><a href="index.html" target="_blank" rel="noopener">Open the workbench ↗</a> and select <strong>Baseline</strong>. Leave the budget at 550. The red FAIL flags the 95th percentile of the sum of waits per run. With 24 runs, that is the 23rd value in ascending order.</p>
+        <p>Click <code>/dev/shmem/db-fonts</code>. Look immediately above the highlighted line. The program that prepares the fonts starts <em>after</em> we have waited for the panel. Does it need the panel? In the supplied C code, it needs only a timer and its own marker name.</p>
+        <details><summary>Use your own local copy of the evidence</summary>
+          <p>Download the pairs below. In the workbench, select <strong>Open run</strong> and pair each original with its log. Swap the logs once and observe why Downbeat refuses to score that comparison.</p>
+          <div class="files">
+            <button data-sample="serial.build">serial.build ↓</button><button data-sample="serial.log">serial.log ↓</button>
+            <button data-sample="overlap.build">overlap.build ↓</button><button data-sample="overlap.log">overlap.log ↓</button>
+          </div>
+        </details>
+      </section>
+      <section id="probe">
+        <div class="tiny">02 / 05</div><h2>Bracket the blocking call</h2>
+        <p>With <strong>Baseline</strong> selected, choose <strong>Instrument</strong>. In an image buildfile, <code>[+script]</code> introduces commands that run during startup. A trailing ampersand lets a producer run in the background. The internal <code>waitfor</code> blocks until the pathname is accessible or its time limit expires. Here that limit is 1.5 seconds.</p>
+        <pre id="sample" tabindex="0"></pre>
+        <p>The two <code>timestamp</code> calls run in the foreground. Their labels contain the normalized source fingerprint, original line and direction. Subtract IN from OUT to measure the bracketed interval. There is some recorder overhead. The log alone cannot tell you why the wait returned.</p>
+        <p>Save both copies. Build with the instrumented one. Review with the original. Even an edited comment changes the fingerprint, so keep the original beside the corresponding log.</p>
+      </section>
+      <section id="order">
+        <div class="tiny">03 / 05</div><h2>Move the launches</h2>
+        <p>Try a new schedule. Producers in the same group launch together. A group finishes once all its checks have returned. Empty groups do nothing. The consumer stays at the end.</p>
+        <div class="studio">
+          <div class="result"><div><div class="tiny">Polling model · 550 ms limit</div><div id="amount" aria-live="polite"></div></div><button id="undo">Reset</button></div>
+          <div id="waves"></div>
+          <div class="keys"><span>Producer</span><span>Wait</span><span>Scale 0–900 ms</span></div>
+          <label class="toggle"><input type="checkbox" id="depends"> Add a dependency. Fonts need locale first.</label>
+          <p id="note" role="status"></p>
+          <details open><summary>Review your startup script</summary>
+            <pre id="snippet" tabindex="0"></pre>
+          </details>
+        </div>
+        <p class="caption">The exercise checks readiness immediately and then every 100 ms. It assumes zero launch overhead and fixed delays. The workbench uses measurements. Expect the numbers to differ.</p>
+        <details><summary>Check both versions of the exercise</summary>
+          <p>With independent jobs, put all four into group 1. That takes 400 ms in the model. With the extra dependency, start locale alone in group 1 and all the others in group 2. That takes 600 ms and misses the budget. In fact, even a group containing only locale needs 200 ms before a group with fonts can begin. At this polling rate, a different order alone cannot meet 550 ms.</p>
+          <button id="solve">Load the independent solution</button>
+        </details>
+      </section>
+      <section id="verify">
+        <div class="tiny">04 / 05</div><h2>Run the check again</h2>
+        <p>Return to the workbench. Choose <strong>Compare</strong>. The second revision launches all four independent producers before the first wait. Select the fonts again. The fonts process now has a head start. It runs while the script waits for the panel.</p>
+        <div class="proof">
+          <div><span>Baseline · ms</span><strong id="actualA" class="bad"></strong></div>
+          <div><span>Candidate · ms</span><strong id="actualB" class="good"></strong></div>
+          <div><span>P95 saved · ms</span><strong id="saved"></strong></div>
+        </div>
+        <p>Set the budget to 449. Compare the displayed value with the exact number under the control. Return to 550 and export a report. For continuous integration, run these commands from the source checkout with Node.js 20 or later.</p>
+        <pre tabindex="0">node bin/downbeat.js report examples/serial.build examples/serial.log --budget 550
+node bin/downbeat.js compare examples/serial.build examples/serial.log examples/overlap.build examples/overlap.log --budget 550</pre>
+        <p>The first command exits with 2. The second exits with 0. An unreadable or incomplete capture exits with 1. If the resource list or a timeout changes, the comparison exits with 3.</p>
+        <fieldset>
+          <legend>What can we conclude?</legend>
+          <label><input type="radio" name="answer" value="0"> We can remove the fastest readiness check.</label>
+          <label><input type="radio" name="answer" value="1"> The host recorded less waiting with all four checks in place.</label>
+          <label><input type="radio" name="answer" value="2"> The whole board now boots in under 450 ms.</label>
+          <p id="feedback" aria-live="polite"></p>
+        </fieldset>
+      </section>
+      <section id="board">
+        <div class="tiny">05 / 05 · OPTIONAL</div><h2>Collect a QNX 8 trace</h2>
+        <p>Use a disposable QNX SDP 8.0 development image that you already know how to boot. You will need its board support package, a working build environment and a console. The following is a target procedure. The supplied measurements were collected on the host.</p>
+        <ol>
+          <li>Start with a copy of the working recipe. Choose one inline startup section containing a literal <code>waitfor /path</code>. If you have several script blocks, isolate the one you want to measure. Keep the standalone original and reinsert its timed body in the same position.</li>
+          <li>For the exercise producers, compile <code>fixture/db-ready.c</code> for the same architecture as your image. For example, use the following command in an initialized x86-64 SDP shell.
+            <pre tabindex="0">qcc -Vgcc_ntox86_64 -o db-ready fixture/db-ready.c</pre>
+            Place the binary on the <code>mkifs</code> search path. Include <code>db-ready</code>, <code>timestamp</code> and their required runtime libraries in the image. The two example buildfiles are fragments. Merge only one, keeping the board bootstrap, loader and console setup intact.</li>
+          <li>Use <strong>Instrument</strong> on the saved source. Check the generated foreground commands and the location of <code>/proc/boot/timestamp</code>. The log uses <code>/dev/shmem</code>. Ensure the path is writable and the four sample names are unused. Build with the usual image command for your BSP, with its normal flags and a fresh output path.</li>
+          <li>Boot the development image from a clean state. Check each marker exists independently before relying on a timing. On the target console, inspect the log with <code>cat /dev/shmem/downbeat.log</code> if your image includes <code>cat</code>. For the sample expect eight ordered probe lines. Capture the plain text before rebooting. Leave each line intact.</li>
+          <li>Collect at least 20 clean runs per revision. Append whole runs in capture order, one log per revision. Alternate the order of revisions. Keep clocks, start conditions and build flags fixed. Open the original sources and logs and repeat the comparison. Investigate missing markers or values near the timeout before optimizing.</li>
+          <li>Measure the final user-visible milestone separately with the probes removed. Keep your known-good image available for recovery.</li>
+        </ol>
+        <h3>When a check fails</h3>
+        <p><strong>Missing output?</strong> Verify that the utility and its loader are present and that the log exists before reset. <strong>Source mismatch?</strong> Pair the raw log with the unmodified input used to generate its labels. <strong>Time goes backwards?</strong> Check for a reboot inside a run or a log assembled out of order. Repeat the run instead of editing the values.</p>
+        <h3>QNX 8 references</h3>
+        <p class="links">
+          <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/m/mkifs.html">Building an IFS with mkifs</a>
+          <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/t/timestamp.html">Recording timestamp events</a>
+          <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.fastboot/topic/fb_consider_waitfor_placement.html">Choosing where to wait</a>
+          <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/shm_open.html">Shared memory names</a>
+        </p>
+        <a class="back" href="index.html">Return to the workbench →</a>
+      </section>
+    </article>
+  </div>
+  <footer><span>Downbeat 1.0 · EazyHood</span><span>Local processing · No uploads</span></footer>
+</main>
+<noscript>The scheduling exercise and measured results need JavaScript. The source checkout includes a standalone terminal analyzer.</noscript>
+</body>
+</html>

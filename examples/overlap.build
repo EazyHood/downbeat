@@ -1,0 +1,15 @@
+# QNX SDP 8.0. The four independent producers all start first.
+# Their consumer still comes after every wait. Preserve each timeout.
+db-ready
+timestamp
+[+script] downbeat.script = {
+    /proc/boot/db-ready panel 173 &
+    /proc/boot/db-ready fonts 326 &
+    /proc/boot/db-ready colour 84 &
+    /proc/boot/db-ready locale 142 &
+    waitfor /dev/shmem/db-panel 1.5
+    waitfor /dev/shmem/db-fonts 1.5
+    waitfor /dev/shmem/db-colour 1.5
+    waitfor /dev/shmem/db-locale 1.5
+    display_msg Downbeat example complete
+}
